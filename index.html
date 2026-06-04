@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weldlog & Manufacturing Log System</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfjs-dist/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔧 Weldlog & Manufacturing Log Sistemi</h1>
+            <p>PDF'den Excel'e Otomatik Dönüştürme</p>
+        </header>
+
+        <main>
+            <!-- Tab Navigation -->
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="upload">📤 PDF Yükle</button>
+                <button class="tab-btn" data-tab="weldlog">📝 Weldlog Kaydı</button>
+                <button class="tab-btn" data-tab="bom">📊 BOM Listesi</button>
+                <button class="tab-btn" data-tab="manufacturing">🏭 İmalat Logu</button>
+                <button class="tab-btn" data-tab="export">💾 Excel Export</button>
+            </div>
+
+            <!-- TAB 1: PDF Upload -->
+            <section id="upload" class="tab-content active">
+                <div class="upload-section">
+                    <h2>PDF Dosyası Yükleyin</h2>
+                    
+                    <div class="upload-area" id="uploadArea">
+                        <svg class="upload-icon" viewBox="0 0 24 24">
+                            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                        </svg>
+                        <p>PDF dosyasını buraya sürükleyin veya tıklayın</p>
+                        <input type="file" id="pdfInput" accept=".pdf" style="display:none;">
+                    </div>
+
+                    <div id="pdfPreview" style="display:none;">
+                        <h3>Yüklenen PDF:</h3>
+                        <canvas id="pdfCanvas" style="border: 1px solid #ddd; max-width: 100%;"></canvas>
+                        <button id="processBtn" class="btn-primary">Verileri Çıkar</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: Weldlog Kaydı -->
+            <section id="weldlog" class="tab-content">
+                <h2>Weldlog Kaydı</h2>
+                <div class="form-section">
+                    <div class="form-group">
+                        <label>Weld ID:</label>
+                        <input type="text" id="weldId" placeholder="ör: WS-17">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Tarih:</label>
+                            <input type="date" id="weldDate">
+                        </div>
+                        <div class="form-group">
+                            <label>Welder:</label>
+                            <input type="text" id="welder" placeholder="Kaynakçı Adı">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Boru Çapı (MM):</label>
+                            <input type="number" id="bore" placeholder="ör: 900">
+                        </div>
+                        <div class="form-group">
+                            <label>Kalınlık (mm):</label>
+                            <input type="number" id="thickness" placeholder="ör: 11">
+                        </div>
+                        <div class="form-group">
+                            <label>Rating:</label>
+                            <input type="text" id="rating" placeholder="ör: P355NL2">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Kaynak Metodu:</label>
+                            <select id="weldMethod">
+                                <option>SAW (Submerged Arc Welding)</option>
+                                <option>GTAW (Gas Tungsten Arc)</option>
+                                <option>GMAW (Gas Metal Arc)</option>
+                                <option>SMAW (Stick Welding)</option>
+                                <option>FCAW (Flux Core)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Durum:</label>
+                            <select id="weldStatus">
+                                <option>Başlangıç</option>
+                                <option>Devam Ediyor</option>
+                                <option>Tamamlandı</option>
+                                <option>İnceleme Gerekli</option>
+                                <option>Onaylandı</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Notlar:</label>
+                        <textarea id="weldNotes" rows="4" placeholder="Kaynak işlemi ile ilgili notlar..."></textarea>
+                    </div>
+                    <button class="btn-primary" onclick="addWeldLog()">Weldlog Ekle</button>
+                </div>
+
+                <h3>Weldlog Kaydı Listesi</h3>
+                <div id="weldlogTable" style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Weld ID</th>
+                                <th>Tarih</th>
+                                <th>Welder</th>
+                                <th>Bore (MM)</th>
+                                <th>Thk</th>
+                                <th>Metodu</th>
+                                <th>Durum</th>
+                                <th>İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody id="weldlogBody">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- TAB 3: BOM Listesi -->
+            <section id="bom" class="tab-content">
+                <h2>Bill of Material (BOM) Listesi</h2>
+                <div id="bomTable" style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>PT</th>
+                                <th>Description</th>
+                                <th>PNUM</th>
+                                <th>Bore (MM)</th>
+                                <th>Thk (mm)</th>
+                                <th>Rating</th>
+                                <th>QTY</th>
+                                <th>Weight (KG)</th>
+                                <th>İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bomBody">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- TAB 4: Manufacturing Log -->
+            <section id="manufacturing" class="tab-content">
+                <h2>İmalat Logu</h2>
+                <div class="manufacturing-section">
+                    <div class="form-section">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>İşlem Adı:</label>
+                                <input type="text" id="processName" placeholder="ör: Boru Kesme">
+                            </div>
+                            <div class="form-group">
+                                <label>Tarih:</label>
+                                <input type="datetime-local" id="processDate">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Sorumlu Kişi:</label>
+                                <input type="text" id="responsible" placeholder="İşçi/Mühendis Adı">
+                            </div>
+                            <div class="form-group">
+                                <label>Durum:</label>
+                                <select id="processStatus">
+                                    <option>Planlandı</option>
+                                    <option>Devam Ediyor</option>
+                                    <option>Tamamlandı</option>
+                                    <option>Ertelendi</option>
+                                    <option>İnceleme Bekliyor</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Açıklama:</label>
+                            <textarea id="processDescription" rows="3"></textarea>
+                        </div>
+                        <button class="btn-primary" onclick="addManufacturingLog()">İmalat Logu Ekle</button>
+                    </div>
+                </div>
+
+                <h3>İmalat İşlemleri</h3>
+                <div id="manufacturingTable" style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>İşlem Adı</th>
+                                <th>Tarih & Saat</th>
+                                <th>Sorumlu</th>
+                                <th>Durum</th>
+                                <th>Açıklama</th>
+                                <th>İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody id="manufacturingBody">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- TAB 5: Excel Export -->
+            <section id="export" class="tab-content">
+                <h2>Excel Dosyasına Dışa Aktar</h2>
+                <div class="export-section">
+                    <div class="export-card">
+                        <h3>📊 BOM Listesi</h3>
+                        <p>Bill of Material tablosunu Excel'e aktar</p>
+                        <button class="btn-primary" onclick="exportBOMToExcel()">BOM Export</button>
+                    </div>
+                    <div class="export-card">
+                        <h3>📝 Weldlog Verileri</h3>
+                        <p>Tüm weldlog kayıtlarını Excel'e aktar</p>
+                        <button class="btn-primary" onclick="exportWeldlogToExcel()">Weldlog Export</button>
+                    </div>
+                    <div class="export-card">
+                        <h3>🏭 İmalat Logu</h3>
+                        <p>İmalat işlemlerini Excel'e aktar</p>
+                        <button class="btn-primary" onclick="exportManufacturingToExcel()">Manufacturing Export</button>
+                    </div>
+                    <div class="export-card">
+                        <h3>📋 Tüm Veriler</h3>
+                        <p>Tüm bilgileri bir Excel dosyasına aktar</p>
+                        <button class="btn-primary" onclick="exportAllToExcel()">Tümünü Export Et</button>
+                    </div>
+                </div>
+
+                <div id="exportStatus" style="margin-top: 20px;"></div>
+            </section>
+        </main>
+
+        <footer>
+            <p>© 2026 Weldlog & Manufacturing Log System | Mr.DOGAN</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
